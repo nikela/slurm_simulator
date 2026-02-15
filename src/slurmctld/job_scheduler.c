@@ -2608,34 +2608,25 @@ void get_iso8601_time(char *from, size_t buffer_size) {
 /* Callback to handle the HTTP response */
 static size_t _write_callback(void *contents, size_t size, size_t nmemb, void *userp)
 {
-    size_t realsize = size * nmemb;
-    char **buffer = (char**)userp;
-	if (*buffer == NULL) {
-		*buffer = (char*)malloc(1);
+	size_t realsize = size * nmemb;
+	char **buffer = (char **) userp;
+	size_t old_len = 0;
+	char *new_buffer;
+
+	if (*buffer)
+		old_len = strlen(*buffer);
+
+	new_buffer = realloc(*buffer, old_len + realsize + 1);
+	if (!new_buffer) {
+		fprintf(stderr, "out of memory\n");
+		return 0;
 	}
 
-    // Allocate a new buffer with the desired size
-    char *new_buffer = malloc(strlen(*buffer) + realsize + 1);
-    if (new_buffer == NULL) {
-        fprintf(stderr, "out of memory\n");
-        return 0;
-    }
+	memcpy(new_buffer + old_len, contents, realsize);
+	new_buffer[old_len + realsize] = '\0';
+	*buffer = new_buffer;
 
-    // Copy the old buffer contents to the new buffer
-    strcpy(new_buffer, *buffer);
-
-    // Copy the new data to the end of the new buffer
-    memcpy(&new_buffer[strlen(*buffer)], contents, realsize);
-    new_buffer[strlen(*buffer) + realsize] = '\0';
-
-    // Free the old buffer
-	if (**buffer)
-	    free(*buffer);
-
-    // Update the buffer pointer
-    *buffer = new_buffer;
-
-    return realsize;
+	return realsize;
 }
 
 
@@ -2661,7 +2652,6 @@ int32_t _get_intensity(char *url) {
 	json_object *root_obj = json_tokener_parse(response ? response : "");
     if (!root_obj) {
         fprintf(stderr, "Error parsing JSON: %s\n", response);
-        json_object_put(root_obj);
         curl_easy_cleanup(curl);
 		if (response)
         	free(response);
