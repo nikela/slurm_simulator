@@ -2642,26 +2642,29 @@ static size_t _write_callback(void *contents, size_t size, size_t nmemb, void *u
 int32_t _get_intensity(char *url) {
  CURL *curl;
     CURLcode res;
-	char * response="";
+	char *response = NULL;
     curl = curl_easy_init();
-    if (curl) {
-        curl_easy_setopt(curl, CURLOPT_URL, url);
-        curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-		curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, _write_callback);
-        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
-        res = curl_easy_perform(curl);
-		fprintf(stderr, "%s\n", url);
+    if (!curl)
+		return -1;
 
-        if (res != CURLE_OK) {
-            fprintf(stderr, "curl_easy_perform() failed: %s\n", curl_easy_strerror(res));
-        }
-	}
-	json_object *root_obj = json_tokener_parse(response);
+    curl_easy_setopt(curl, CURLOPT_URL, url);
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+	curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, _write_callback);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+    res = curl_easy_perform(curl);
+	fprintf(stderr, "%s\n", url);
+
+    if (res != CURLE_OK) {
+        fprintf(stderr, "curl_easy_perform() failed: %s\n", curl_easy_strerror(res));
+    }
+
+	json_object *root_obj = json_tokener_parse(response ? response : "");
     if (!root_obj) {
         fprintf(stderr, "Error parsing JSON: %s\n", response);
         json_object_put(root_obj);
         curl_easy_cleanup(curl);
-        free(response);
+		if (response)
+        	free(response);
 		return -1;
 
     }
@@ -2672,7 +2675,8 @@ int32_t _get_intensity(char *url) {
 		if (!data_array) {
         	json_object_put(root_obj);
         	curl_easy_cleanup(curl);
-        	free(response);
+			if (response)
+        		free(response);
 			return -1;
 		}
 		first_region = data_array;
@@ -2684,7 +2688,8 @@ int32_t _get_intensity(char *url) {
         fprintf(stderr, "Error: First region is not an object\n");
         json_object_put(root_obj);
         curl_easy_cleanup(curl);
-        free(response);
+		if (response)
+        	free(response);
 		return -1;
 
             }
@@ -2707,7 +2712,8 @@ int32_t _get_intensity(char *url) {
         fprintf(stderr, "Error: First data item is not an object\n");
         json_object_put(root_obj);
         curl_easy_cleanup(curl);
-        free(response);
+		if (response)
+        	free(response);
 		return -1;
 
     }
@@ -2717,7 +2723,8 @@ int32_t _get_intensity(char *url) {
         fprintf(stderr, "Error: 'intensity' is not an object\n");
         json_object_put(root_obj);
         curl_easy_cleanup(curl);
-        free(response);
+		if (response)
+        	free(response);
 		return -1;
 
     }
@@ -2727,7 +2734,8 @@ int32_t _get_intensity(char *url) {
         fprintf(stderr, "Error: 'forecast' is not an integer\n");
         json_object_put(root_obj);
         curl_easy_cleanup(curl);
-        free(response);
+		if (response)
+        	free(response);
 		return -1;
     }
 
@@ -2742,7 +2750,7 @@ int32_t _get_intensity(char *url) {
 }
 
 
-static uint32_t get_intensity_forecast(char from[25]) {
+static int32_t get_intensity_forecast(char from[25]) {
 // doc: https://carbon-intensity.github.io/api-definitions/#get-regional-intensity-from-fw24h
 	char url[256];
 
@@ -2817,11 +2825,17 @@ extern void launch_job(job_record_t *job_ptr)
 	struct tm *tm_info = gmtime(&current);
 	char buffer[25];
 	strftime(buffer, sizeof(buffer), "%Y-%m-%dT%H:%M:%SZ", tm_info);
-	uint32_t current_intensity = get_intensity_forecast(buffer);
+	int32_t current_intensity = get_intensity_forecast(buffer);
+	if (current_intensity < 0) {
+		error("carbon intensity lookup failed, using 0 for job %s", job_ptr->name);
+		current_intensity = 0;
+	}
 	info("current carbon intensity time:%s\n", buffer);
 	info("current carbon intensity:%u\n", current_intensity);
 
-	info("current nodes: %u %f %f %f %f %f\n ", job_ptr->num_nodes,job_ptr->power_nodes,job_ptr->em_cpu,job_ptr->em_gpu,job_ptr->em_mem);
+	info("current nodes: %u %f %f %f %f %f\n ", job_ptr->num_nodes,
+	     job_ptr->power_nodes, job_ptr->em_cpu, job_ptr->em_gpu,
+	     job_ptr->em_mem, job_ptr->em_emissions);
 	info("wall time: %u \n ",job_ptr->time_limit);
 
 	// calculate launch current operational emissions

@@ -120,18 +120,14 @@ extern uint32_t priority_p_set(uint32_t last_prio, job_record_t *job_ptr)
 
 
 
-	time_t start_time = job_ptr->start_time;
-    time(&start_time); 
-   	printf("start_time: %s", ctime(&start_time));
-	time(&job_ptr->details->submit_time);
-	printf("submit_time: %s", ctime(&job_ptr->details->submit_time));
+	time_t now = time(NULL);
+	time_t wait_time = now - job_ptr->details->submit_time;
+	uint32_t wall_time = job_ptr->time_limit * 60;
 
-	time_t wait_time = start_time - job_ptr->details->submit_time;
-	uint32_t wall_time =job_ptr->time_limit * 60;
-
-	if(wait_time == 0) {
+	if (wait_time <= 0)
 		wait_time = 1;
-	}
+	if (wall_time == 0)
+		wall_time = 1;
 	
 	double time_weight = (double)wait_time/wall_time;  //calculate the time_weight
 
@@ -149,6 +145,7 @@ extern uint32_t priority_p_set(uint32_t last_prio, job_record_t *job_ptr)
 			break;
 		case CI_HIGH:
 			new_prio = new_prio * (time_weight/(one_hour_ago_throughput+EPSILON) + 0.5 * (1 - job_ptr->carbon_weight));
+			break;
 		default:
 			new_prio = new_prio * (time_weight/(one_hour_ago_throughput+EPSILON) + 0.1 * (1 - job_ptr->carbon_weight));
 			break;
