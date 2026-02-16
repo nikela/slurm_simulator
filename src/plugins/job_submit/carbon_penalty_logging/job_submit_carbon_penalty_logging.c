@@ -446,6 +446,12 @@ void calculate_current_carbon_emissions(job_desc_msg_t *job_desc, part_record_t 
    // ci_data_array current_ci_info = get_currentt_carbon_intensity_info();
    int current_intensity = next_24h_ci.items[0].intensity;
    fprintf(stderr,"current_tensity: %u\n", current_intensity);
+   int ci_min_forecast = current_intensity;
+   for (int i = 1; i < next_24h_ci.size; i++) {
+      if (next_24h_ci.items[i].intensity < ci_min_forecast)
+         ci_min_forecast = next_24h_ci.items[i].intensity;
+   }
+   fprintf(stderr,"ci_min_forecast_24h: %u\n", ci_min_forecast);
 
 
    //calculate op_emissions
@@ -510,7 +516,23 @@ void calculate_current_carbon_emissions(job_desc_msg_t *job_desc, part_record_t 
    fprintf(stderr, "time_share_max %f num_nodes %u\n", time_share_max, num_nodes);
    fprintf(stderr, "em_cpu %.4lf em_gpu %.4lf em_mem %.4lf time_share %.4e emissions %.4lf em_emissions_max %.4lf \n",em_cpu, em_gpu, em_mem, time_share, em_emissions,em_emissions_max);
 
-   double carbon_weight = (op_emissions_current + em_emissions) / (op_emissions_max + em_emissions_max); // the first penalty factor, carbon_weight
+   /*
+    * Delta penalty:
+    * carbon_weight = max(0, (E_now - E_best) / max(E_best, eps))
+    * Keep in [0,1] so existing priority/carbon math that uses
+    * (1 - carbon_weight) remains well-behaved.
+    */
+   double op_emissions_best = (energy * KWH) * ci_min_forecast;
+   double e_now = op_emissions_current + em_emissions;
+   double e_best = op_emissions_best + em_emissions;
+   const double eps = 1e-9;
+   double carbon_weight = (e_now - e_best) / fmax(e_best, eps);
+   if (carbon_weight < 0.0)
+      carbon_weight = 0.0;
+   if (carbon_weight > 1.0)
+      carbon_weight = 1.0;
+   fprintf(stderr, "op_emissions_best: %.3lf, e_now: %.3lf, e_best: %.3lf\n",
+           op_emissions_best, e_now, e_best);
   
 
    //set job_des values
