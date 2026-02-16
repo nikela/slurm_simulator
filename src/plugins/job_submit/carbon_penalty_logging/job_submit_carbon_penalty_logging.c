@@ -57,39 +57,17 @@
 #include "src/common/slurm_xlator.h"
 #include "src/slurmctld/slurmctld.h"
 
-#define REGION_ID 16 // Scotland
-
 #define MAX_DATA_SIZE 48
-#define MEM_UNIT 8000 //8GB ->8000MB
-#define KWH 2.77778e-7
-
-#ifndef POWER_CPU
-#define POWER_CPU 165. //W
-#endif
-
-#ifndef POWER_GPU
-#define POWER_GPU 300. //W
-#endif
-
-#ifndef POWER_MEM
-#define POWER_MEM 1. // W per 8GB
-#endif
-
-#ifndef EM_CPU
-#define EM_CPU 10. //Intel Xeon Gold 6240R (14nm, 24 cores) kgCO2
-#endif
-
-#ifndef EM_GPU
-#define EM_GPU 20. // NVIDIA V100 kgCO2
-#endif
-
-#ifndef EM_MEM
-#define EM_MEM 1. // 8GB module
-#endif
-
-#ifndef LCA_FACTOR
-#define LCA_FACTOR 6.342*1e-9 //1 / lca in seconds
-#endif
+#define DEFAULT_CARBON_REGION_ID 16
+#define DEFAULT_CARBON_MEM_UNIT 8000.0
+#define DEFAULT_CARBON_KWH_FACTOR 2.77778e-7
+#define DEFAULT_CARBON_POWER_CPU 165.0
+#define DEFAULT_CARBON_POWER_GPU 300.0
+#define DEFAULT_CARBON_POWER_MEM 1.0
+#define DEFAULT_CARBON_EMBODIED_CPU 10.0
+#define DEFAULT_CARBON_EMBODIED_GPU 20.0
+#define DEFAULT_CARBON_EMBODIED_MEM 1.0
+#define DEFAULT_CARBON_LCA 6.342e-9
 
 
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -98,6 +76,66 @@
 #define MAX_FILENAME 256
 #define MAX_LINE 1024
 #define TIME_FORMAT "%Y-%m-%dT%H:%M:%SZ"
+
+static uint16_t _get_carbon_region_id(void)
+{
+	return slurm_conf.carbon_region_id ?
+		slurm_conf.carbon_region_id : DEFAULT_CARBON_REGION_ID;
+}
+
+static double _get_carbon_mem_unit(void)
+{
+	return (slurm_conf.carbon_mem_unit > 0.0) ?
+		slurm_conf.carbon_mem_unit : DEFAULT_CARBON_MEM_UNIT;
+}
+
+static double _get_carbon_kwh_factor(void)
+{
+	return (slurm_conf.carbon_kwh_factor > 0.0) ?
+		slurm_conf.carbon_kwh_factor : DEFAULT_CARBON_KWH_FACTOR;
+}
+
+static double _get_carbon_power_cpu(void)
+{
+	return (slurm_conf.carbon_power_cpu > 0.0) ?
+		slurm_conf.carbon_power_cpu : DEFAULT_CARBON_POWER_CPU;
+}
+
+static double _get_carbon_power_gpu(void)
+{
+	return (slurm_conf.carbon_power_gpu > 0.0) ?
+		slurm_conf.carbon_power_gpu : DEFAULT_CARBON_POWER_GPU;
+}
+
+static double _get_carbon_power_mem(void)
+{
+	return (slurm_conf.carbon_power_mem > 0.0) ?
+		slurm_conf.carbon_power_mem : DEFAULT_CARBON_POWER_MEM;
+}
+
+static double _get_carbon_embodied_cpu(void)
+{
+	return (slurm_conf.carbon_embodied_cpu > 0.0) ?
+		slurm_conf.carbon_embodied_cpu : DEFAULT_CARBON_EMBODIED_CPU;
+}
+
+static double _get_carbon_embodied_gpu(void)
+{
+	return (slurm_conf.carbon_embodied_gpu > 0.0) ?
+		slurm_conf.carbon_embodied_gpu : DEFAULT_CARBON_EMBODIED_GPU;
+}
+
+static double _get_carbon_embodied_mem(void)
+{
+	return (slurm_conf.carbon_embodied_mem > 0.0) ?
+		slurm_conf.carbon_embodied_mem : DEFAULT_CARBON_EMBODIED_MEM;
+}
+
+static double _get_carbon_lca(void)
+{
+	return (slurm_conf.carbon_lca > 0.0) ?
+		slurm_conf.carbon_lca : DEFAULT_CARBON_LCA;
+}
 
 
 /*
@@ -313,7 +351,7 @@ ci_data_array get_past_24h_carbon_intensity_info() {
 	get_iso8601_time(from, sizeof(from));
     snprintf(url, sizeof(url),
              "https://api.carbonintensity.org.uk/regional/intensity/%s/pt24h/regionid/%d",
-            from, REGION_ID);
+            from, _get_carbon_region_id());
 
     return dispose_carbon_intensity_api_info(url);
 }
@@ -325,7 +363,7 @@ ci_data_array get_next_24h_carbon_intensity_info() {
 	get_iso8601_time(from, sizeof(from));
     snprintf(url, sizeof(url),
              "https://api.carbonintensity.org.uk/regional/intensity/%s/fw24h/regionid/%d",
-            from, REGION_ID);
+            from, _get_carbon_region_id());
 
     return dispose_carbon_intensity_api_info(url);
 }
@@ -350,7 +388,7 @@ ci_data_array get_currentt_carbon_intensity_info(){
 	get_iso8601_time(from, sizeof(from));
 	snprintf(url, sizeof(url),
 	 		"https://api.carbonintensity.org.uk/regional/regionid/%d",
-	 		 REGION_ID);
+	 		 _get_carbon_region_id());
 	return dispose_carbon_intensity_api_info(url);
 }
 
@@ -429,6 +467,15 @@ extern int regex_gpus(char *tres_per_node)
 }
 
 void calculate_current_carbon_emissions(job_desc_msg_t *job_desc, part_record_t * part_ptr) {
+   const double carbon_mem_unit = _get_carbon_mem_unit();
+   const double carbon_kwh_factor = _get_carbon_kwh_factor();
+   const double carbon_power_cpu = _get_carbon_power_cpu();
+   const double carbon_power_gpu = _get_carbon_power_gpu();
+   const double carbon_power_mem = _get_carbon_power_mem();
+   const double carbon_embodied_cpu = _get_carbon_embodied_cpu();
+   const double carbon_embodied_gpu = _get_carbon_embodied_gpu();
+   const double carbon_embodied_mem = _get_carbon_embodied_mem();
+   const double carbon_lca = _get_carbon_lca();
 
    //get ci_max_1h
    ci_data_array next_24h_ci = get_next_24h_carbon_intensity_info();
@@ -461,28 +508,28 @@ void calculate_current_carbon_emissions(job_desc_msg_t *job_desc, part_record_t 
 	//uint32_t total_memory = part_ptr->max_mem_per_cpu;
 	// Power of the node = Power of the CPU + Power of the GPUs + Power of DRAM + Power of any SSDs/HDDs
 	
-	float power_cpus = ((cpus_per_task * job_desc->ntasks_per_node) / (float)total_cpus) * POWER_CPU; // W
+	float power_cpus = ((cpus_per_task * job_desc->ntasks_per_node) / (float)total_cpus) * carbon_power_cpu; // W
 
 	double mem_per_node; // in units of 8GB
 	//Work with memory in MB to avoid overflows
 	if (job_desc->pn_min_memory == UINT64_MAX -1) {
       if (part_ptr->max_mem_per_cpu != 0) {
-         mem_per_node = part_ptr->max_mem_per_cpu * 1e-6 /  MEM_UNIT; //mem in MB, divide by unit
+         mem_per_node = part_ptr->max_mem_per_cpu * 1e-6 / carbon_mem_unit; //mem in MB, divide by unit
       }
       else
          mem_per_node=2*((cpus_per_task * job_desc->ntasks_per_node)/ (double)total_cpus);	//assign 16G of memory per node, and share
 	}
 	else {
-		mem_per_node = (double)job_desc->pn_min_memory * 1e-6 / MEM_UNIT;//mem in MB, divide by unit
+		mem_per_node = (double)job_desc->pn_min_memory * 1e-6 / carbon_mem_unit;//mem in MB, divide by unit
 	}
 
 	//uint64_t mem_per_node = (job_desc->pn_min_memory == UINT64_MAX - 1) ? (part_ptr->max_mem_per_cpu != 0 ? part_ptr->max_mem_per_cpu : (uint64_t)(MEM_UNIT)) : job_desc->pn_min_memory;
-	double power_mem = (double)mem_per_node*(double)POWER_MEM;
+	double power_mem = (double)mem_per_node * carbon_power_mem;
 	float power_gpus = 0;
 	int gpus_per_node = 0;
 	if (job_desc->tres_per_node != NULL) {
 		gpus_per_node = regex_gpus(job_desc->tres_per_node);
-		power_gpus = POWER_GPU * gpus_per_node;
+		power_gpus = carbon_power_gpu * gpus_per_node;
 	}
 
    double power_nodes = power_cpus + power_gpus + power_mem;
@@ -491,19 +538,19 @@ void calculate_current_carbon_emissions(job_desc_msg_t *job_desc, part_record_t 
    double energy   = num_nodes * power_nodes * walltime; // J = W * sec 
 
    //get operational emissions
-   double op_emissions_max = (energy_max * KWH) * ci_max_1h;
-   double op_emissions_current = (energy * KWH) * current_intensity;
+   double op_emissions_max = (energy_max * carbon_kwh_factor) * ci_max_1h;
+   double op_emissions_current = (energy * carbon_kwh_factor) * current_intensity;
    fprintf(stderr, "op_emissions_max: %.3lf , op_emissions_current %.3lf\n", op_emissions_max, op_emissions_current);
 
    //get embodied emissions
-   double em_cpu =  (((cpus_per_task * job_desc->ntasks_per_node) / (float)total_cpus))*EM_CPU ;
-   double em_gpu = job_desc->tres_per_node != NULL ? gpus_per_node * EM_GPU : 0;
-   double em_mem = mem_per_node * EM_MEM;
+   double em_cpu =  (((cpus_per_task * job_desc->ntasks_per_node) / (float)total_cpus)) * carbon_embodied_cpu;
+   double em_gpu = job_desc->tres_per_node != NULL ? gpus_per_node * carbon_embodied_gpu : 0;
+   double em_mem = mem_per_node * carbon_embodied_mem;
    // double time_share = (double)(walltime/60.) * LCA_FACTOR; // mins/mins
    // double time_share_max = (double)(3600/60.) * LCA_FACTOR; // 1h = 3600s
 
-   double time_share = (double)(walltime/60.) * LCA_FACTOR; // mins/mins
-   double time_share_max = (double)(3600/60.) * LCA_FACTOR; // 1h = 3600s
+   double time_share = (double)(walltime/60.) * carbon_lca; // mins/mins
+   double time_share_max = (double)(3600/60.) * carbon_lca; // 1h = 3600s
 
    double em_emissions = (em_cpu + em_gpu + em_mem) * num_nodes * time_share; // gCO2
    double em_emissions_max = (em_cpu + em_gpu + em_mem) * num_nodes * time_share_max; // gCO2

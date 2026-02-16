@@ -95,7 +95,7 @@ if ENABLE_SIMULATOR
 	$(top_builddir)/src/slurmd/common/libslurmd_common.la
         depend_ldadd += $(NUMA_LIBS)
 # These 2 depend_* should look the same in ../slurmstepd/Makefile.am
-depend_ldadd += $(HWLOC_LIBS) $(PAM_LIBS) $(UTIL_LIBS)
+depend_ldadd += $(HWLOC_LIBS) $(PAM_LIBS) $(UTIL_LIBS) $(LIBCURL) $(JSON_LDFLAGS)
 depend_ldflags += $(HWLOC_LDFLAGS) $(SLURMD_INTERFACES)
 
 # This is needed to actually link to the libs that it doesn't use.

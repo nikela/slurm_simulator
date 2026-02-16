@@ -110,7 +110,7 @@ target_triplet = @target@
 
 # These 2 depend_* should look the same in ../slurmstepd/Makefile.am
 @ENABLE_SIMULATOR_TRUE@am__append_4 = $(NUMA_LIBS) $(HWLOC_LIBS) \
-@ENABLE_SIMULATOR_TRUE@	$(PAM_LIBS) $(UTIL_LIBS)
+@ENABLE_SIMULATOR_TRUE@	$(PAM_LIBS) $(UTIL_LIBS) $(LIBCURL) $(JSON_LDFLAGS)
 
 # This is needed to actually link to the libs that it doesn't use.
 @ENABLE_SIMULATOR_TRUE@am__append_5 = $(HWLOC_LDFLAGS) \

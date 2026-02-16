@@ -253,6 +253,16 @@ s_p_options_t slurm_conf_options[] = {
 	{"CoreSpecPlugin", S_P_STRING},
 	{"CliFilterPlugins", S_P_STRING},
 	{"ClusterName", S_P_STRING},
+	{"CarbonRegionID", S_P_UINT16},
+	{"CarbonMemUnit", S_P_DOUBLE},
+	{"CarbonKwhFactor", S_P_DOUBLE},
+	{"CarbonPowerCPU", S_P_DOUBLE},
+	{"CarbonPowerGPU", S_P_DOUBLE},
+	{"CarbonPowerMem", S_P_DOUBLE},
+	{"CarbonEmbodiedCPU", S_P_DOUBLE},
+	{"CarbonEmbodiedGPU", S_P_DOUBLE},
+	{"CarbonEmbodiedMem", S_P_DOUBLE},
+	{"CarbonLCA", S_P_DOUBLE},
 	{"CommunicationParameters", S_P_STRING},
 	{"CompleteWait", S_P_UINT16},
 	{"ControlAddr", S_P_STRING},
@@ -3986,6 +3996,41 @@ static int _validate_and_set_defaults(slurm_conf_t *conf,
 		error("ClusterName needs to be specified");
 		return SLURM_ERROR;
 	}
+
+	if (!s_p_get_uint16(&conf->carbon_region_id, "CarbonRegionID",
+			    hashtbl))
+		conf->carbon_region_id = 16;
+
+	if (!s_p_get_double(&conf->carbon_mem_unit, "CarbonMemUnit", hashtbl))
+		conf->carbon_mem_unit = 8000.0;
+
+	if (!s_p_get_double(&conf->carbon_kwh_factor, "CarbonKwhFactor",
+			    hashtbl))
+		conf->carbon_kwh_factor = 2.77778e-7;
+
+	if (!s_p_get_double(&conf->carbon_power_cpu, "CarbonPowerCPU", hashtbl))
+		conf->carbon_power_cpu = 165.0;
+
+	if (!s_p_get_double(&conf->carbon_power_gpu, "CarbonPowerGPU", hashtbl))
+		conf->carbon_power_gpu = 300.0;
+
+	if (!s_p_get_double(&conf->carbon_power_mem, "CarbonPowerMem", hashtbl))
+		conf->carbon_power_mem = 1.0;
+
+	if (!s_p_get_double(&conf->carbon_embodied_cpu,
+			    "CarbonEmbodiedCPU", hashtbl))
+		conf->carbon_embodied_cpu = 10.0;
+
+	if (!s_p_get_double(&conf->carbon_embodied_gpu,
+			    "CarbonEmbodiedGPU", hashtbl))
+		conf->carbon_embodied_gpu = 20.0;
+
+	if (!s_p_get_double(&conf->carbon_embodied_mem,
+			    "CarbonEmbodiedMem", hashtbl))
+		conf->carbon_embodied_mem = 1.0;
+
+	if (!s_p_get_double(&conf->carbon_lca, "CarbonLCA", hashtbl))
+		conf->carbon_lca = 6.342e-9;
 
 	if (!s_p_get_uint16(&conf->complete_wait, "CompleteWait", hashtbl))
 		conf->complete_wait = DEFAULT_COMPLETE_WAIT;

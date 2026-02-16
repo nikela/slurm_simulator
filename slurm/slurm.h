@@ -2884,6 +2884,16 @@ typedef struct {
 	char *cli_filter_plugins; /* List of cli_filter plugins to use */
 	char *core_spec_plugin;	/* core specialization plugin name */
 	char *cluster_name;     /* general name of the entire cluster */
+	uint16_t carbon_region_id; /* CarbonIntensity region ID */
+	double carbon_mem_unit; /* memory unit (MB) for memory scaling */
+	double carbon_kwh_factor; /* Joule-to-kWh conversion factor */
+	double carbon_power_cpu; /* node CPU power draw (W) */
+	double carbon_power_gpu; /* node GPU power draw (W per GPU) */
+	double carbon_power_mem; /* memory power draw (W per carbon_mem_unit) */
+	double carbon_embodied_cpu; /* embodied emissions for CPU (kgCO2e) */
+	double carbon_embodied_gpu; /* embodied emissions for GPU (kgCO2e) */
+	double carbon_embodied_mem; /* embodied emissions for memory unit */
+	double carbon_lca; /* lifecycle allocation factor used in plugin */
 	char *comm_params;     /* Communication parameters */
 	uint16_t complete_wait;	/* seconds to wait for job completion before
 				 * scheduling another job */
